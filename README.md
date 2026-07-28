@@ -1,78 +1,123 @@
 # deepseek-react
 
-## 🚀 React Wrapper for DeepSeek AI API
+[![CI](https://github.com/yazansalhi/deepseek-react/actions/workflows/ci.yml/badge.svg)](https://github.com/yazansalhi/deepseek-react/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/deepseek-react.svg)](https://www.npmjs.com/package/deepseek-react)
+[![license](https://img.shields.io/npm/l/deepseek-react.svg)](./LICENSE)
 
-`deepseek-react` is a lightweight React package that provides seamless integration with DeepSeek AI, allowing developers to interact with the DeepSeek API effortlessly.
+A small React provider and hook for the DeepSeek API. Ships TypeScript types.
 
-## 📦 Installation
-
-To install the package, run:
+## Installation
 
 ```sh
 npm install deepseek-react
 ```
 
-Or with Yarn:
+`react` is a peer dependency (17, 18 and 19 are supported).
 
-```sh
-yarn add deepseek-react
-```
+## Security: do not ship your API key to the browser
 
-## 🔧 Setup & Usage
-### **2️⃣ Using in a React Project**
-For React projects, wrap your app with `DeepSeekProvider` to manage the API key and configuration globally.
+`DeepSeekProvider` holds an API key in React state. Anything in the browser is
+visible to the user, so a key passed to a client-side bundle is **public** —
+anyone can read it from your JavaScript and spend your credits.
+
+Use this package client-side only with a key you are comfortable exposing (a
+local prototype, an internal tool behind auth). For anything public, point
+`baseURL` at your own backend, keep the real key on the server, and let your
+backend forward the request:
 
 ```tsx
-import React from "react";
+<DeepSeekProvider apiKey={sessionToken} baseURL="https://your-app.com/api/deepseek">
+```
+
+## Usage
+
+```tsx
 import { DeepSeekProvider, useDeepSeekAPI } from "deepseek-react";
 
-const DeepSeekComponent = () => {
+const Chat = () => {
   const { data, loading, error, callDeepSeek } = useDeepSeekAPI();
 
   return (
     <div>
-      <button onClick={() => callDeepSeek("chatCompletion", { messages: [{ role: "user", content: "Tell me a joke" }] })}>
-        Ask DeepSeek AI
+      <button
+        onClick={() =>
+          callDeepSeek("chatCompletion", {
+            messages: [{ role: "user", content: "Tell me a joke" }],
+          })
+        }
+      >
+        Ask DeepSeek
       </button>
-      {loading && <p>Loading...</p>}
+
+      {loading && <p>Loading…</p>}
       {error && <p>Error: {error}</p>}
-      {data && <p>Response: {data.choices[0].message.content}</p>}
+      {data && <p>{data.choices[0].message.content}</p>}
     </div>
   );
 };
 
 const App = () => (
-  <DeepSeekProvider apiKey="your-api-key-here" model="deepseek-chat-v2" baseURL="https://api.deepseek.com">
-    <DeepSeekComponent />
+  <DeepSeekProvider apiKey="your-api-key" model="deepseek-chat">
+    <Chat />
   </DeepSeekProvider>
 );
-
-export default App;
 ```
 
-## 📌 API Methods
-
-### **`chatCompletion(messages, model?)`**
-Generate responses using DeepSeek AI’s chat model.
-
-```ts
-const response = await deepseek.chatCompletion([
-  { role: "user", content: "What is AI?" }
-], "deepseek-chat-v2");
-```
-
-## 🛠 Configuration
-You can configure API settings inside `DeepSeekProvider`:
+`callDeepSeek` also returns the result, so you can use it directly instead of
+reading `data`:
 
 ```tsx
-<DeepSeekProvider apiKey="your-api-key" model="deepseek-chat-v2" baseURL="https://api.deepseek.com">
-  <YourApp />
-</DeepSeekProvider>
+const result = await callDeepSeek("chatCompletion", { messages });
 ```
 
-## 🌎 Contributing
-Contributions are welcome! Feel free to open issues or submit pull requests.
+The `model` set on the provider is used for every call. Override it per call by
+passing `model` in the params.
 
-## 📄 License
-This project is licensed under the MIT License.
+## Without React
 
+`DeepSeek` can be used on its own:
+
+```ts
+import { DeepSeek } from "deepseek-react";
+
+const client = new DeepSeek(process.env.DEEPSEEK_API_KEY!);
+
+const response = await client.chatCompletion([
+  { role: "user", content: "What is AI?" },
+]);
+
+console.log(response.choices[0].message.content);
+```
+
+## API
+
+### `new DeepSeek(apiKey, baseURL?)`
+
+Throws if `apiKey` is empty. `baseURL` defaults to `https://api.deepseek.com`.
+
+### `chatCompletion(messages, model?)`
+
+Posts to `chat/completions`. `model` defaults to `deepseek-chat`. Errors are
+thrown with the message the API reported.
+
+### `edit()` and `search()` — deprecated
+
+The DeepSeek API has no `edit` or `search` endpoint, so these always fail. They
+remain only for backwards compatibility and will be removed in the next major
+version. Use `chatCompletion` with an instruction message instead.
+
+## Development
+
+```sh
+npm install
+npm run build
+npm test
+```
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+## License
+
+[MIT](./LICENSE) © Yazan Salhi
